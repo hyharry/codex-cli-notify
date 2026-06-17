@@ -24,18 +24,18 @@ def main():
     )
 
     msg = msg.replace("\n", " ")[:180]
-    banner_path = Path(__file__).resolve().parent / "assets" / "codex-ai-banner.png"
-    banner_arg = str(banner_path)
+    logo_path = Path(__file__).resolve().parent / "assets" / "codex-ai-sketch-logo.png"
+    logo_arg = str(logo_path)
 
     try:
         converted = subprocess.run(
-            ["wslpath", "-w", banner_arg],
+            ["wslpath", "-w", logo_arg],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
         )
-        banner_arg = converted.stdout.strip() or banner_arg
+        logo_arg = converted.stdout.strip() or logo_arg
     except Exception:
         pass
 
@@ -45,14 +45,14 @@ def main():
     ps = f"""
 Import-Module BurntToast
 $message = {ps_string(msg)}
-$sourceHeroImage = {ps_string(banner_arg)}
-if ($sourceHeroImage -and (Test-Path -LiteralPath $sourceHeroImage)) {{
-    $heroImage = Join-Path $env:TEMP 'codex-ai-banner.png'
-    Copy-Item -LiteralPath $sourceHeroImage -Destination $heroImage -Force
+$sourceLogo = {ps_string(logo_arg)}
+if ($sourceLogo -and (Test-Path -LiteralPath $sourceLogo)) {{
+    $appLogo = Join-Path $env:TEMP 'codex-ai-sketch-logo.png'
+    Copy-Item -LiteralPath $sourceLogo -Destination $appLogo -Force
 }} else {{
-    $heroImage = $sourceHeroImage
+    $appLogo = $sourceLogo
 }}
-New-BurntToastNotification -Text @('Codex finished one turn', $message) -HeroImage $heroImage
+New-BurntToastNotification -Text @('Codex finished one turn', $message) -AppLogo $appLogo
 """
     encoded_ps = base64.b64encode(ps.encode("utf-16le")).decode("ascii")
 
