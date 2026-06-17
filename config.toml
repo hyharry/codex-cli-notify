@@ -1,0 +1,1 @@
+notify = ["python3", "/home/yi/workspace/tools/codex-cli-notify-wsl2/notify_windows_toast.py"]
