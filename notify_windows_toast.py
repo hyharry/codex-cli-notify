@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import base64
 import json
 from pathlib import Path
 import subprocess
@@ -38,10 +39,22 @@ def main():
     except Exception:
         pass
 
-    ps = r"""
+    def ps_string(value):
+        return "'" + value.replace("'", "''") + "'"
+
+    ps = f"""
 Import-Module BurntToast
-New-BurntToastNotification -Text 'Codex finished one turn', $args[0] -HeroImage $args[1]
+$message = {ps_string(msg)}
+$sourceHeroImage = {ps_string(banner_arg)}
+if ($sourceHeroImage -and (Test-Path -LiteralPath $sourceHeroImage)) {{
+    $heroImage = Join-Path $env:TEMP 'codex-ai-banner.png'
+    Copy-Item -LiteralPath $sourceHeroImage -Destination $heroImage -Force
+}} else {{
+    $heroImage = $sourceHeroImage
+}}
+New-BurntToastNotification -Text @('Codex finished one turn', $message) -HeroImage $heroImage
 """
+    encoded_ps = base64.b64encode(ps.encode("utf-16le")).decode("ascii")
 
     subprocess.run(
         [
@@ -49,10 +62,8 @@ New-BurntToastNotification -Text 'Codex finished one turn', $args[0] -HeroImage 
             "-NoProfile",
             "-ExecutionPolicy",
             "Bypass",
-            "-Command",
-            ps,
-            msg,
-            banner_arg,
+            "-EncodedCommand",
+            encoded_ps,
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
