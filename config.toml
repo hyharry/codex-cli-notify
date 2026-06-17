@@ -1,3 +1,4 @@
 # Example Codex CLI notify configuration.
+# This must stay at true TOML top level, before any [table] headers.
 # The installer writes the correct absolute path into ~/.codex/config.toml.
 notify = ["python3", "/home/YOU/.codex/notify-windows-toast/notify_windows_toast.py"]
