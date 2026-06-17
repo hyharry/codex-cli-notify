@@ -1,1 +1,3 @@
-notify = ["python3", "/home/yi/workspace/tools/codex-cli-notify-wsl2/notify_windows_toast.py"]
+# Example Codex CLI notify configuration.
+# The installer writes the correct absolute path into ~/.codex/config.toml.
+notify = ["python3", "/home/YOU/.codex/notify-windows-toast/notify_windows_toast.py"]
