@@ -48,8 +48,9 @@ Run:
 python3 ~/.codex/notify-windows-toast/notify_windows_toast.py --test
 ```
 
-You should see a Windows toast titled `Codex finished one turn` with a small
-handwritten AI logo beside the message.
+You should see a Windows toast titled `Codex [your-project] [your-branch]`
+when the current session is inside a git checkout. Outside git, it falls back
+to `Codex [current-directory]`.
 
 ## Manual BurntToast Install
 
@@ -74,11 +75,12 @@ everything except:
 {"type":"agent-turn-complete"}
 ```
 
-For matching events, it extracts `last-assistant-message`, copies the logo PNG
-from WSL into Windows `%TEMP%`, and calls:
+For matching events, it extracts `last-assistant-message`, detects the current
+project directory and git branch from the session working directory when
+available, copies the logo PNG from WSL into Windows `%TEMP%`, and calls:
 
 ```powershell
-New-BurntToastNotification -Text @('Codex finished one turn', $message) -AppLogo $appLogo
+New-BurntToastNotification -Text @('Codex [your-project] [your-branch]', $message) -AppLogo $appLogo
 ```
 
 The copy into Windows temp is deliberate. BurntToast can be unreliable with WSL
