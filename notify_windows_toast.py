@@ -7,7 +7,10 @@ import subprocess
 import sys
 
 TITLE = "Codex"
+APPROVAL_TITLE = "Codex appr"
 LOGO_FILE = "codex-ai-sketch-logo.png"
+DEFAULT_COMPLETE_MESSAGE = "Turn complete"
+DEFAULT_APPROVAL_MESSAGE = "Permission request from Codex CLI."
 
 
 def run_git(args):
@@ -42,11 +45,80 @@ def get_session_labels():
     return project, branch
 
 
+def compact_text(value, limit):
+    text = str(value).replace("\n", " ").strip()
+    return text[:limit]
+
+
+def is_approval_event(event_type, event):
+    lowered = (event_type or "").lower()
+    if any(token in lowered for token in ("approval", "permission", "escalat")):
+        return True
+
+    if event.get("sandbox_permissions") == "require_escalated":
+        return True
+
+    if event.get("justification"):
+        return True
+
+    return False
+
+
+def build_notification_message(event):
+    event_type = str(event.get("type") or "")
+    if event_type == "agent-turn-complete":
+        return compact_text(
+            event.get("last-assistant-message")
+            or event.get("last_assistant_message")
+            or DEFAULT_COMPLETE_MESSAGE,
+            180,
+        )
+
+    if is_approval_event(event_type, event):
+        command = event.get("cmd") or event.get("command") or event.get("tool_name")
+        justification = event.get("justification") or event.get("reason") or event.get("message")
+        details = justification or command or DEFAULT_APPROVAL_MESSAGE
+        prefix = "Permission request"
+        if command and justification:
+            details = f"{justification} Command: {command}"
+        return compact_text(f"{prefix}: {details}", 180)
+
+    generic = (
+        event.get("message")
+        or event.get("title")
+        or event.get("detail")
+        or event.get("summary")
+    )
+    if generic:
+        return compact_text(generic, 180)
+
+    return ""
+
+
+def build_notification_title(event):
+    event_type = str(event.get("type") or "")
+    base_title = APPROVAL_TITLE if is_approval_event(event_type, event) else TITLE
+    project, branch = get_session_labels()
+    title_parts = [base_title]
+    if project:
+        title_parts.append(f"[{project}]")
+    if branch:
+        title_parts.append(f"[{branch}]")
+    return " ".join(title_parts)
+
+
 def main():
     if len(sys.argv) >= 2 and sys.argv[1] == "--test":
         event = {
             "type": "agent-turn-complete",
             "last-assistant-message": "Test notification from Codex CLI on WSL2.",
+        }
+    elif len(sys.argv) >= 2 and sys.argv[1] == "--test-approval":
+        event = {
+            "type": "permission-request",
+            "justification": "Allow Windows PowerShell to verify the notifier.",
+            "command": "python3 notify_windows_toast.py --test",
+            "sandbox_permissions": "require_escalated",
         }
     elif len(sys.argv) >= 2:
         try:
@@ -56,23 +128,10 @@ def main():
     else:
         return 0
 
-    if event.get("type") != "agent-turn-complete":
+    msg = build_notification_message(event)
+    if not msg:
         return 0
-
-    msg = (
-        event.get("last-assistant-message")
-        or event.get("last_assistant_message")
-        or "Turn complete"
-    )
-
-    msg = msg.replace("\n", " ")[:180]
-    project, branch = get_session_labels()
-    title_parts = [TITLE]
-    if project:
-        title_parts.append(f"[{project}]")
-    if branch:
-        title_parts.append(f"[{branch}]")
-    title = " ".join(title_parts)
+    title = build_notification_title(event)
     logo_path = Path(__file__).resolve().parent / "assets" / LOGO_FILE
     logo_arg = str(logo_path)
 

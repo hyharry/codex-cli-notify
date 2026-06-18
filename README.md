@@ -1,10 +1,10 @@
 # Codex CLI Windows Toasts on WSL2
 
-Show a Windows BurntToast notification when a Codex CLI turn finishes inside WSL2.
+Show a Windows BurntToast notification when a Codex CLI turn finishes inside WSL2,
+and also when Codex asks for permission escalation.
 
-The notifier listens for Codex's `agent-turn-complete` notify event, then calls
-Windows PowerShell from WSL and displays a toast with a small app logo beside the
-message.
+The notifier listens for Codex notify events, then calls Windows PowerShell from
+WSL and displays a toast with a small app logo beside the message.
 
 ## Requirements
 
@@ -49,8 +49,17 @@ python3 ~/.codex/notify-windows-toast/notify_windows_toast.py --test
 ```
 
 You should see a Windows toast titled `Codex [your-project] [your-branch]`
-when the current session is inside a git checkout. Outside git, it falls back
-to `Codex [current-directory]`.
+for normal turn completion when the current session is inside a git checkout.
+Outside git, it falls back to `Codex [current-directory]`.
+
+To test the permission-style notification path:
+
+```bash
+python3 ~/.codex/notify-windows-toast/notify_windows_toast.py --test-approval
+```
+
+That path uses the title `Codex appr [your-project] [your-branch]`, or
+`Codex appr [current-directory]` outside git.
 
 ## Manual BurntToast Install
 
@@ -68,16 +77,24 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module BurntT
 
 ## How It Works
 
-Codex passes a JSON event to the configured `notify` command. This script ignores
-everything except:
+Codex passes a JSON event to the configured `notify` command. This script handles:
 
 ```json
 {"type":"agent-turn-complete"}
 ```
 
-For matching events, it extracts `last-assistant-message`, detects the current
-project directory and git branch from the session working directory when
-available, copies the logo PNG from WSL into Windows `%TEMP%`, and calls:
+and also permission/escalation-shaped events whose type or fields indicate an
+approval request, such as:
+
+```json
+{"type":"permission-request","justification":"...","sandbox_permissions":"require_escalated"}
+```
+
+For turn-complete events, it extracts `last-assistant-message`. For permission
+requests, it prefers `justification`, `reason`, `message`, and `command/cmd`.
+It then detects the current project directory and git branch from the session
+working directory when available, copies the logo PNG from WSL into Windows
+`%TEMP%`, and calls:
 
 ```powershell
 New-BurntToastNotification -Text @('Codex [your-project] [your-branch]', $message) -AppLogo $appLogo
